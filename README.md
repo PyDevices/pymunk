@@ -177,9 +177,9 @@ build made with `PYMUNK_FAULT_INJECT=1` and `--require-fault-hook` it fails
 each allocation in turn and checks the space is still usable.
 
 ```bash
-micropython -X heapsize=16M tests/test_pymunk.py
-make -C micropython/ports/unix USER_C_MODULES="$PWD" BUILD=build-fault PYMUNK_FAULT_INJECT=1
-micropython/ports/unix/build-fault/micropython -X heapsize=16M tests/test_pymunk_pressure.py --require-fault-hook
+micropython -X heapsize=16M pymunk/tests/test_pymunk.py
+make -C micropython/ports/unix USER_C_MODULES="$PWD/pymunk" BUILD=build-fault PYMUNK_FAULT_INJECT=1
+micropython/ports/unix/build-fault/micropython -X heapsize=16M pymunk/tests/test_pymunk_pressure.py --require-fault-hook
 ```
 
 Chipmunk2D is MIT-licensed; its licence is in [`vendor/chipmunk/`](vendor/chipmunk/LICENSE.txt).
