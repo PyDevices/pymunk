@@ -1,28 +1,19 @@
-# pymunk — 2D physics
+# pymunk
 
-```text
-t=0.00s  y=20.0
-t=0.33s  y=67.5
-t=0.67s  y=188.4
-t=1.00s  y=179.3
-t=1.33s  y=189.3
-t=1.67s  y=189.1
-t=2.00s  y=189.1
+pymunk is the part of OmniPython that moves and collides 2D rigid bodies, on
+Chipmunk2D, with desktop pymunk's API, on MicroPython-compatible and
+CircuitPython-compatible boards. A script written for pymunk runs here.
+
+OmniPython firmware can build pymunk in. On stock MicroPython 1.29:
+
+```python
+import omip
+omip.install("pymunk")
 ```
 
-`import pymunk` gives MicroPython and CircuitPython 2D rigid-body physics on
-Chipmunk2D, with desktop pymunk's API, so a script written for pymunk runs here.
-
-## Install
-
-On stock MicroPython, copy a [native `.mpy`](#native-mpy) to your device.
-To include pymunk in your own firmware, name it when you build.
-
-```bash
-python3 build_mp.py --port unix --modules pymunk
-```
-
-## Use it
+`omip` installs the native `.mpy` that fits your board. Run
+`mip.install("github:PyDevices/omnipython/lib/omip.py")` once to put it on the
+board. Plain `mip` can't choose a native file.
 
 ```python
 import pymunk
@@ -45,6 +36,18 @@ for tick in range(121):
         print("t=%.2fs  y=%.1f" % (tick / 60, ball.position.y))
     space.step(1 / 60)
 ```
+
+```text
+t=0.00s  y=20.0
+t=0.33s  y=67.5
+t=0.67s  y=188.4
+t=1.00s  y=179.3
+t=1.33s  y=189.3
+t=1.67s  y=189.1
+t=2.00s  y=189.1
+```
+
+[API](#what-it-has) · [Examples](examples/) · [Roadmap](ROADMAP.md)
 
 The ball falls, bounces once and comes to rest on the floor. Collision
 callbacks, filters and queries work like pymunk's:
@@ -99,49 +102,86 @@ a constraint, a pair excluded at the start can first collide on the next
 step. Exceptions from Python callbacks are raised after the step or removal
 finishes.
 
-## Native `.mpy`
+## A native .mpy for stock MicroPython
 
-Use the release file for your chip, rename it to `pymunk.mpy`, and copy it
-to a folder on `sys.path`, such as `/lib` on a board. A `pymunk` package
-folder or `pymunk.py` in the same folder takes precedence.
-
-The files target MicroPython v1.29.0 with object representation A. Import
-on ESP32 and ESP32-S3 needs a contiguous block of executable memory. On a
-Feather S3, loading an earlier build reduced the largest free executable
-block by 64 KiB. Classic ESP32 has limited instruction RAM, so import can
-raise `MemoryError` even when the Python heap has room. ESP32-S2 lacks
-the floating-point instructions this file uses. Chipmunk allocates bodies,
-shapes and contacts on the Python heap. Native modules can use a different
-math library from firmware, so floating-point results can differ in the
-last bits.
-
-To build the file yourself, install `pyelftools` and `ar` for Python and
-the compiler for your `ARCH`. Set `MPY_DIR` to a MicroPython v1.29.0 checkout.
+[`natmod/`](natmod) builds `pymunk.mpy` from this repository's C and
+Chipmunk2D. It uses the
+[native module build kit](https://github.com/PyDevices/micropython-natmod),
+which the first build clones into `natmod/` (set `NATMOD_DIR` to use your own
+checkout). Point `MPY_DIR` at a checkout of the MicroPython release the board
+runs, with `mpy-cross` built, since a native file's format is tied to it:
 
 ```bash
-make -C modules/pymunk/natmod MPY_DIR=/path/to/micropython ARCH=x64
+git clone --branch v1.29.0 https://github.com/micropython/micropython
+make -C micropython/mpy-cross
+make -C natmod MPY_DIR="$PWD/micropython" ARCH=xtensawin
 ```
 
-| `ARCH` | Chips | Size (bytes) | Toolchain |
-|---|---|---|---|
-| `x64` | Unix port on x86-64, tested on stock v1.29.0 | 99,817 | `gcc` |
-| `xtensawin` | ESP32-S3 (an earlier build tested on Feather S3 with stock v1.29.0), classic ESP32 (unproven) | 77,268 | `xtensa-esp-elf-gcc` |
-| `rv32imc` | ESP32-P4 (an earlier build tested on stock v1.30.0-preview), ESP32-C3 and ESP32-C6 (unproven) | 111,034 | `riscv64-unknown-elf-gcc` with picolibc |
-| `armv6m` | RP2040 (unproven) | 87,712 | `arm-none-eabi-gcc` |
-| `armv7emsp` | STM32 with single-precision hard-float firmware, such as the STM32F405 on the Pyboard v1.1 (unproven) | 75,570 | `arm-none-eabi-gcc` |
+Copy `natmod/pymunk.mpy` onto the board as `/lib/pymunk.mpy`.
 
-Stock v1.29.0 for RP2350 in Arm mode uses `-mfloat-abi=softfp`. The
-`armv7emsp` file requires the hard-float calling convention and raises
-`ImportError` if it detects a mismatch.
+| `ARCH` | Chips | Size |
+|---|---|---|
+| `xtensawin` | ESP32-S3 (an earlier build tested on a Feather S3 with stock v1.29.0), classic ESP32 (unproven) | 77.3 KB |
+| `rv32imc` | ESP32-P4 (an earlier build tested on stock v1.30.0-preview), ESP32-C3 and ESP32-C6 (unproven) | 111.0 KB |
+| `armv6m` | RP2040 (unproven) | 88.2 KB |
+| `armv7emsp` | STM32 with single-precision hard-float firmware, such as the STM32F405 on the Pyboard v1.1 (unproven) | 75.5 KB |
+| `x64` | the unix port on a PC, tested on stock v1.29.0 | 99.8 KB |
+
+The build needs pyelftools and `ar` in the Python that Make runs, and that
+architecture's GCC on `PATH`: Espressif's `xtensa-esp-elf` for `xtensawin`,
+`riscv64-unknown-elf-gcc` with picolibc for `rv32imc`, and `arm-none-eabi-gcc`
+with newlib for `armv6m` and `armv7emsp`.
+
+Import on ESP32 and ESP32-S3 needs a contiguous block of executable memory.
+On a Feather S3, loading an earlier build reduced the largest free executable
+block by 64 KiB. Classic ESP32 has little instruction RAM, so import can
+raise `MemoryError` even when the Python heap has room. ESP32-S2 lacks the
+floating-point instructions this file uses. Stock v1.29.0 for RP2350 in Arm
+mode uses `-mfloat-abi=softfp`, and the `armv7emsp` file, which needs the
+hard-float calling convention, raises `ImportError` when it finds the
+mismatch.
+
+Chipmunk allocates bodies, shapes and contacts on the Python heap. A native
+module can use a different maths library from the firmware's, so results can
+differ from a firmware build's in the last bits.
+
+On MicroPython a package folder, or a `.py`, wins over a `.mpy` of the same
+name in the same folder, so remove any other `pymunk` from that folder.
+
+## Build it into firmware
+
+pymunk is a MicroPython user C module, and this repository is its folder.
+Clone it, then name it in `USER_C_MODULES`:
+
+```bash
+make -C micropython/ports/unix submodules
+make -C micropython/ports/unix USER_C_MODULES="$PWD/pymunk"
+```
+
+The ports that build with CMake, such as `rp2` and `esp32`, take the same
+setting:
+
+```bash
+make -C micropython/ports/rp2 submodules
+make -C micropython/ports/rp2 USER_C_MODULES="$PWD/pymunk"
+```
 
 ## Tests
 
+[`tests/test_pymunk.py`](tests/test_pymunk.py) runs on any MicroPython with
+pymunk: the API, joints, queries and callbacks, and the time one step of 50
+bodies takes.
+[`tests/test_pymunk_pressure.py`](tests/test_pymunk_pressure.py) runs out of
+memory on purpose. With `--heap-lock` it works inside a locked heap; on a
+build made with `PYMUNK_FAULT_INJECT=1` and `--require-fault-hook` it fails
+each allocation in turn and checks the space is still usable.
+
 ```bash
-builds/unix/standard/micropython -X heapsize=16M modules/pymunk/tests/test_pymunk.py
+micropython -X heapsize=16M pymunk/tests/test_pymunk.py
+make -C micropython/ports/unix USER_C_MODULES="$PWD/pymunk" BUILD=build-fault PYMUNK_FAULT_INJECT=1
+micropython/ports/unix/build-fault/micropython -X heapsize=16M pymunk/tests/test_pymunk_pressure.py --require-fault-hook
 ```
 
-[Docs](https://github.com/PyDevices/omnipython-builds/blob/main/docs/reference/modules.md) · [Examples](examples/pymunk_simpletest.py) · [Roadmap](../../ROADMAP.md)
-
-Chipmunk2D is MIT-licensed; its license is in [`vendor/chipmunk/`](vendor/chipmunk/LICENSE.txt).
+Chipmunk2D is MIT-licensed; its licence is in [`vendor/chipmunk/`](vendor/chipmunk/LICENSE.txt).
 
 OmniPython is made by [PyDevices](https://pydevices.com).
