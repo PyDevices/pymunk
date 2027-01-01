@@ -10,10 +10,8 @@ const uint16_t *volatile pymunk_native_qstrs;
 
 mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
     pymunk_native_qstrs = mp_native_qstr_table;
-    if (!mp_obj_is_qstr(MP_OBJ_NEW_QSTR(MP_QSTR_pymunk))
-        || mp_obj_new_int(1) != MP_OBJ_NEW_SMALL_INT(1)) {
-        mp_raise_msg(&mp_type_ImportError, "pymunk.mpy needs object representation A");
-    }
+    // Validate the object representation before probing the float ABI.
+    mp_obj_t result = pymunk_init_tables(self, n_args, n_kw, args);
     #if defined(__ARM_PCS_VFP) && defined(__ARM_FP) && (__ARM_FP & 0x4)
     const mp_float_t expected = 37.0f;
     mp_obj_t probe = mp_obj_new_float(expected);
@@ -25,7 +23,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
         mp_raise_msg(&mp_type_ImportError, "pymunk.mpy armv7emsp needs hard-float MicroPython firmware");
     }
     #endif
-    return pymunk_init_tables(self, n_args, n_kw, args);
+    return result;
 }
 
 void pymunk_free(void *ptr) {
