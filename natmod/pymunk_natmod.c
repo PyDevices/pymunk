@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: MIT
 
 #include "../src/mod_pymunk.c"
-#define mpy_init pymunk_init_tables
-#include "natmod_init.c"
-#undef mpy_init
 
 // Native objects can outlive the module's entry in sys.modules.
 const uint16_t *volatile pymunk_native_qstrs;
 
-mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
-    pymunk_native_qstrs = mp_native_qstr_table;
-    // Validate the object representation before probing the float ABI.
-    mp_obj_t result = pymunk_init_tables(self, n_args, n_kw, args);
+static const char *pymunk_check_import(void) {
     #if defined(__ARM_PCS_VFP) && defined(__ARM_FP) && (__ARM_FP & 0x4)
     const mp_float_t expected = 37.0f;
     mp_obj_t probe = mp_obj_new_float(expected);
@@ -20,11 +14,15 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
     if (mp_obj_get_type(probe) != &mp_type_float
         || mp_binary_op(MP_BINARY_OP_EQUAL, probe, MP_OBJ_NEW_SMALL_INT(37)) != mp_const_true
         || mp_obj_get_float(probe) != expected) {
-        mp_raise_msg(&mp_type_ImportError, "pymunk.mpy armv7emsp needs hard-float MicroPython firmware");
+        return "pymunk.mpy armv7emsp needs hard-float MicroPython firmware";
     }
     #endif
-    return result;
+    pymunk_native_qstrs = mp_native_qstr_table;
+    return NULL;
 }
+
+#define NATMOD_IMPORT_CHECK pymunk_check_import
+#include "natmod_init.c"
 
 void pymunk_free(void *ptr) {
     m_free(ptr);

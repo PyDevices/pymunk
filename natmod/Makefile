@@ -15,7 +15,7 @@ vpath %.c $(CHIPMUNK)/src
 
 # The shared build kit, cloned here at the pinned tag on the first build.
 # Set NATMOD_DIR to use a checkout of your own.
-NATMOD_KIT_REF ?= v0.2.1
+NATMOD_KIT_REF ?= v0.2.2
 NATMOD_DIR ?= $(CURDIR)/.natmod-$(NATMOD_KIT_REF)/natmod
 NATMOD_BINDINGS = ../src/mod_pymunk.c
 NATMOD_BINDING_OBJ = pymunk_natmod.o
